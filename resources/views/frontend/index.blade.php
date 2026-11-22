@@ -27,26 +27,6 @@
                                  decoding="async"
                                  class="h-full w-full object-cover">
                         </picture>
-                        <!-- Градиентная подложка -->
-                        <!-- <div class="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/60"></div> -->
-                        <!-- Текстовый блок без размытия -->
-                        <!-- <div class="absolute inset-0 flex flex-col items-top justify-start pt-10">
-                            <div class="text-left text-white max-w-4xl mx-4 px-6 md:px-20">
-                            <p class="text-base sm:text-2xl mb-3">Попробуй в Батуми!</p>    
-                            <h2 class="text-2xl font-bold sm:text-3xl uppercase">Авторское меню</h2>
-                            <h3 class="mb-4 text-3xl font-black sm:text-5xl">by Nancy Topko</h3>
-                            <p class="text-xl sm:text-2xl">Победитель<br> Мастер Шеф<br>Украина 15<br></p> 
-                            </div>  
-                            
-                        </div>
-                        <div class="absolute bottom-[100px] md:bottom-[50px] left-0 right-0 flex justify-center">
-                            <a href="#menu-tab" 
-                               @click.prevent="document.getElementById('menu-tab').click(); setTimeout(() => document.getElementById('menu-content').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)"
-                               type="button" 
-                               class="border border-white text-white bg-black/20 backdrop-blur-xs px-6 py-3 rounded-full hover:bg-white/10 transition-colors cursor-pointer">
-                                Посмотреть меню
-                            </a>                          
-                        </div> -->
                     </div>
                 </div>
                 <div class="carousel-slide">
@@ -64,19 +44,6 @@
                                  decoding="async"
                                  class="h-full w-full object-cover">
                         </picture>
-
-                        <!-- <div class="absolute inset-0 flex flex-col items-start justify-start pt-10 px-6 md:px-20">                        
-                            <h2 class="mb-4 text-4xl font-black sm:text-5xl">{{ __('frontend.slider_2_title') }}</h2>
-                            <p class="text-sm sm:text-2xl">{{ __('frontend.slider_2_desc') }}</p>
-                                <div class="flex flex-col gap-2 mt-4">
-                                    <a href="#menu-tab" 
-                                        @click.prevent="document.getElementById('menu-tab').click(); setTimeout(() => document.getElementById('menu-content').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)"
-                                        type="button" 
-                                        class=" text-white bg-emerald-600 backdrop-blur-xs px-6 py-3 rounded-full hover:bg-white/10 transition-colors cursor-pointer uppercase">
-                                        Заказать
-                                    </a>         
-                                </div>
-                        </div>                        -->
                     </div>
                 </div>
                 <div class="carousel-slide">
@@ -94,21 +61,25 @@
                                  decoding="async"
                                  class="h-full w-full object-cover">
                         </picture>
-
-                         <!-- <div class="absolute inset-0 flex flex-col items-start justify-start pt-10 px-6 md:px-20">                        
-                            <h2 class="mb-4 text-4xl font-black sm:text-5xl">{{ __('frontend.slider_3_title') }}</h2>
-                            <p class="text-sm sm:text-2xl">{{ __('frontend.slider_3_desc') }}</p>
-                                <div class="flex flex-col gap-2 mt-4">
-                                    <a href="#constructor-tab" 
-                                        @click.prevent="document.getElementById('constructor-tab').click(); setTimeout(() => document.getElementById('constructor-content').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)"
-                                        type="button" 
-                                        class="border border-white text-white bg-emerald-600 backdrop-blur-xs px-6 py-3 rounded-full hover:bg-white/10 transition-colors cursor-pointer">
-                                        {{ __('frontend.slider_3_button') }}
-                                    </a>         
-                                </div>
-                        </div>                         -->
                     </div>
-                </div>                
+                </div>  
+                <div class="carousel-slide">
+                    <div class="relative h-full w-full">
+                        <picture>
+                            <source media="(min-width: 768px)" type="image/webp" srcset="{{ asset('storage/images/slider/slider-d-4.webp') }}">
+                            <source media="(min-width: 768px)" srcset="{{ asset('storage/images/slider/slider-d-4.jpg') }}">
+                            <source type="image/webp" srcset="{{ asset('storage/images/slider/slider-m-4.webp') }}">
+                            <img src="{{ asset('storage/images/slider/slider-m-4.jpg') }}"
+                                 alt="Поможем котятам вместе"
+                                 width="715"
+                                 height="1280"
+                                 loading="lazy"
+                                 fetchpriority="low"
+                                 decoding="async"
+                                 class="h-full w-full object-cover">
+                        </picture>
+                    </div>
+                </div>                        
             </div>
         </div>
 
