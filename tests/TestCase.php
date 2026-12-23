@@ -3,7 +3,6 @@
 namespace Tests;
 
 use App\Enums\OrderMode;
-use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -11,8 +10,6 @@ abstract class TestCase extends BaseTestCase
     public bool $openCatalogByDefault = true;
 
     public bool $inferOrderModeFromDeliveryType = true;
-
-    public bool $keepOrderModeWindow = true;
 
     /**
      * @param  array<string, mixed>  $parameters
@@ -56,13 +53,6 @@ abstract class TestCase extends BaseTestCase
                 : OrderMode::Delivery;
 
             $this->withSession([OrderMode::SESSION_KEY => $mode->value]);
-        }
-
-        if ($this->keepOrderModeWindow && session()->has(OrderMode::SESSION_KEY) && ! array_key_exists(OrderMode::WINDOW_COOKIE, $cookies)) {
-            $cookies[OrderMode::WINDOW_COOKIE] = encrypt(
-                CookieValuePrefix::create(OrderMode::WINDOW_COOKIE, app('encrypter')->getKey()).'1',
-                false,
-            );
         }
 
         if ($followCatalogRedirect) {

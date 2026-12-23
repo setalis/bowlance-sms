@@ -55,6 +55,7 @@
         window.ordersUnavailableMessage = @json(__('frontend.orders_unavailable'));
         window.personalDataConsentRequiredMessage = @json(__('frontend.personal_data_consent_required'));
         window.orderMode = @json($orderMode?->value);
+        window.orderModeUrl = @json(route('order-mode'));
         window.pricesIncludePickupDiscount = @json($pricesIncludePickupDiscount ?? false);
         window.orderModePricing = {
             pickupPercent: @json($productPrice->pickupPercent()),
@@ -345,6 +346,70 @@
                     await this.loadSavedAddresses();
                 } else {
                     this.loadGuestAddresses();
+                }
+
+                this.restoreCheckoutDraft();
+            },
+
+            saveCheckoutDraft() {
+                try {
+                    sessionStorage.setItem('bowlance_checkout_draft', JSON.stringify({
+                        formData: this.formData,
+                        step: this.step,
+                        open: true,
+                        orderMode: window.orderMode || null,
+                        savedAt: Date.now(),
+                    }));
+                } catch (e) {}
+            },
+
+            restoreCheckoutDraft() {
+                if (!window.orderMode) {
+                    return;
+                }
+
+                try {
+                    const raw = sessionStorage.getItem('bowlance_checkout_draft');
+                    if (!raw) {
+                        return;
+                    }
+
+                    const draft = JSON.parse(raw);
+                    if (!draft || typeof draft !== 'object' || !draft.formData) {
+                        sessionStorage.removeItem('bowlance_checkout_draft');
+                        return;
+                    }
+
+                    const savedAt = Number(draft.savedAt);
+                    const draftTtlMs = 60 * 60 * 1000;
+                    if (!savedAt || Date.now() - savedAt > draftTtlMs) {
+                        sessionStorage.removeItem('bowlance_checkout_draft');
+                        return;
+                    }
+
+                    this.formData = {
+                        ...this.formData,
+                        ...draft.formData,
+                    };
+
+                    if (window.orderMode === 'onsite' && this.formData.deliveryType === 'delivery') {
+                        this.formData.deliveryType = 'dine_in';
+                    }
+
+                    if (window.orderMode === 'delivery') {
+                        this.formData.deliveryType = 'delivery';
+                    }
+
+                    const modeChanged = Boolean(draft.orderMode) && draft.orderMode !== window.orderMode;
+                    const restoredStep = Number(draft.step) > 0 ? Number(draft.step) : 1;
+                    const maxStep = window.orderMode === 'onsite' ? 1 : 3;
+                    this.step = modeChanged || restoredStep > maxStep ? 1 : restoredStep;
+                    this.open = draft.open !== false;
+                    this.syncPhoneFromLocal();
+                } catch (e) {
+                    try {
+                        sessionStorage.removeItem('bowlance_checkout_draft');
+                    } catch (removeError) {}
                 }
             },
 
@@ -842,6 +907,9 @@
                     
                     if (order) {
                         this.orderSuccess = true;
+                        try {
+                            sessionStorage.removeItem('bowlance_checkout_draft');
+                        } catch (e) {}
                         if (order.wolt_tracking_url) {
                             window.open(order.wolt_tracking_url, '_blank', 'noopener');
                         }
@@ -925,6 +993,9 @@
                     return;
                 }
                 this.open = false;
+                try {
+                    sessionStorage.removeItem('bowlance_checkout_draft');
+                } catch (e) {}
                 this.resetForm();
             },
 

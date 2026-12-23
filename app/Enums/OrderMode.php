@@ -9,33 +9,45 @@ enum OrderMode: string
 
     public const SESSION_KEY = 'order_mode';
 
-    public const WINDOW_COOKIE = 'order_mode_window';
-
     public static function current(): ?self
     {
         $value = session(self::SESSION_KEY);
-        $mode = is_string($value) ? self::tryFrom($value) : null;
 
-        if ($mode === null) {
-            return null;
-        }
-
-        if (request()->cookie(self::WINDOW_COOKIE) !== '1') {
-            session()->forget(self::SESSION_KEY);
-
-            return null;
-        }
-
-        return $mode;
+        return is_string($value) ? self::tryFrom($value) : null;
     }
 
     public static function put(self $mode): void
     {
         session([self::SESSION_KEY => $mode->value]);
+    }
 
-        request()->cookies->set(self::WINDOW_COOKIE, '1');
+    public static function fromDeliveryType(DeliveryType $deliveryType): self
+    {
+        return $deliveryType === DeliveryType::Delivery
+            ? self::Delivery
+            : self::Onsite;
+    }
 
-        cookie()->queue(cookie(self::WINDOW_COOKIE, '1', 0));
+    public static function resolveForCheckout(?DeliveryType $deliveryType): ?self
+    {
+        $mode = self::current();
+
+        if ($mode !== null || $deliveryType === null) {
+            return $mode;
+        }
+
+        return self::fromDeliveryType($deliveryType);
+    }
+
+    public static function restoreFromDeliveryType(?DeliveryType $deliveryType): ?self
+    {
+        $mode = self::resolveForCheckout($deliveryType);
+
+        if ($mode !== null && self::current() === null) {
+            self::put($mode);
+        }
+
+        return $mode;
     }
 
     public function allows(DeliveryType $deliveryType): bool

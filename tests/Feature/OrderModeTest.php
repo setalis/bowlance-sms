@@ -11,6 +11,13 @@ use App\Models\DishCategory;
 use App\Models\Drink;
 use App\Models\Order;
 use App\Models\OrderItem;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+
+beforeEach(function () {
+    Mail::fake();
+    Http::fake();
+});
 
 it('shows the order mode selection screen to a new visitor', function () {
     $this->openCatalogByDefault = false;
@@ -29,16 +36,9 @@ it('saves onsite mode and opens the catalog', function () {
         'order_mode' => OrderMode::Onsite->value,
     ]);
 
-    $response->assertRedirect(route('home'))
-        ->assertCookie(OrderMode::WINDOW_COOKIE, '1');
+    $response->assertRedirect(route('home'));
 
-    $cookie = collect($response->headers->getCookies())->first(
-        fn ($cookie) => $cookie->getName() === OrderMode::WINDOW_COOKIE,
-    );
-
-    expect($cookie)->not->toBeNull()
-        ->and($cookie->getExpiresTime())->toBe(0)
-        ->and(session(OrderMode::SESSION_KEY))->toBe(OrderMode::Onsite->value);
+    expect(session(OrderMode::SESSION_KEY))->toBe(OrderMode::Onsite->value);
 
     $this->get(route('home'))->assertSuccessful();
 });
@@ -60,17 +60,15 @@ it('skips the selection screen when a valid mode is already stored', function ()
         ->assertRedirect(route('home'));
 });
 
-it('shows the selection screen again after the browser window is closed', function () {
+it('keeps the selected mode while the session is still alive', function () {
     $this->openCatalogByDefault = false;
-    $this->keepOrderModeWindow = false;
 
     $this->withSession([OrderMode::SESSION_KEY => OrderMode::Delivery->value]);
 
     $this->get('/')
-        ->assertSuccessful()
-        ->assertViewIs('frontend.order-mode');
+        ->assertRedirect(route('home'));
 
-    expect(session(OrderMode::SESSION_KEY))->toBeNull();
+    expect(session(OrderMode::SESSION_KEY))->toBe(OrderMode::Delivery->value);
 });
 
 it('rejects an invalid order mode', function () {
@@ -296,7 +294,7 @@ it('rejects checkout when the delivery type does not match the order mode', func
         ->assertJsonValidationErrors('delivery_type');
 });
 
-it('rejects checkout without an order mode', function () {
+it('restores the delivery mode from the posted delivery type when the session mode is missing', function () {
     $this->inferOrderModeFromDeliveryType = false;
     $this->openCatalogByDefault = false;
     session()->forget(OrderMode::SESSION_KEY);
@@ -306,6 +304,7 @@ it('rejects checkout without an order mode', function () {
         'dish_category_id' => $category->id,
         'price' => 40,
         'discount_price' => null,
+        'name_ru' => 'Кинбоул',
     ]);
 
     $this->postJson(route('orders.store'), [
@@ -324,7 +323,139 @@ it('rejects checkout without an order mode', function () {
             'price' => 1,
             'quantity' => 1,
         ]],
-    ])->assertJsonValidationErrors('order_mode');
+    ])->assertCreated();
+
+    expect(session(OrderMode::SESSION_KEY))->toBe(OrderMode::Delivery->value)
+        ->and(Order::query()->first()?->order_mode)->toBe(OrderMode::Delivery);
+});
+
+it('creates an order from the session mode when the delivery type is present', function () {
+    $this->inferOrderModeFromDeliveryType = false;
+
+    $category = DishCategory::factory()->create();
+    $dish = Dish::factory()->create([
+        'dish_category_id' => $category->id,
+        'price' => 40,
+        'discount_price' => null,
+        'name_ru' => 'Кинбоул',
+    ]);
+
+    $this->withSession([OrderMode::SESSION_KEY => OrderMode::Delivery->value])
+        ->postJson(route('orders.store'), [
+            'customer_name' => 'Нино',
+            'personal_data_consent' => true,
+            'customer_phone' => '+995555123456',
+            'delivery_type' => 'delivery',
+            'delivery_city' => 'Batumi',
+            'delivery_street' => 'ул. Тестовая',
+            'delivery_house' => '1',
+            'verification_method' => 'callback',
+            'items' => [[
+                'type' => 'dish',
+                'id' => $dish->id,
+                'name' => 'Кинбоул',
+                'price' => 1,
+                'quantity' => 1,
+            ]],
+        ])
+        ->assertCreated();
+
+    expect(Order::query()->first()?->order_mode)->toBe(OrderMode::Delivery);
+});
+
+it('does not persist a restored order mode when checkout validation fails', function () {
+    $this->inferOrderModeFromDeliveryType = false;
+    $this->openCatalogByDefault = false;
+    session()->forget(OrderMode::SESSION_KEY);
+
+    $category = DishCategory::factory()->create();
+    $dish = Dish::factory()->create([
+        'dish_category_id' => $category->id,
+        'price' => 40,
+        'discount_price' => null,
+        'name_ru' => 'Кинбоул',
+    ]);
+
+    $this->postJson(route('orders.store'), [
+        'customer_name' => 'Нино',
+        'personal_data_consent' => true,
+        'customer_phone' => 'invalid-phone',
+        'delivery_type' => 'delivery',
+        'delivery_city' => 'Batumi',
+        'delivery_street' => 'ул. Тестовая',
+        'delivery_house' => '1',
+        'verification_method' => 'callback',
+        'items' => [[
+            'type' => 'dish',
+            'id' => $dish->id,
+            'name' => 'Кинбоул',
+            'price' => 1,
+            'quantity' => 1,
+        ]],
+    ])->assertJsonValidationErrors('customer_phone');
+
+    expect(session(OrderMode::SESSION_KEY))->toBeNull()
+        ->and(Order::query()->count())->toBe(0);
+});
+
+it('creates an order after a csrf token refresh on a new session', function () {
+    $this->inferOrderModeFromDeliveryType = false;
+    $this->openCatalogByDefault = false;
+
+    $category = DishCategory::factory()->create();
+    $dish = Dish::factory()->create([
+        'dish_category_id' => $category->id,
+        'price' => 40,
+        'discount_price' => null,
+        'name_ru' => 'Кинбоул',
+    ]);
+
+    $this->flushSession();
+
+    $this->get(route('csrf.token'))
+        ->assertSuccessful()
+        ->assertJsonStructure(['token']);
+
+    $this->postJson(route('orders.store'), [
+        'customer_name' => 'Нино',
+        'personal_data_consent' => true,
+        'customer_phone' => '+995555123456',
+        'delivery_type' => 'pickup',
+        'items' => [[
+            'type' => 'dish',
+            'id' => $dish->id,
+            'name' => 'Кинбоул',
+            'price' => 1,
+            'quantity' => 1,
+        ]],
+    ])->assertCreated();
+
+    expect(session(OrderMode::SESSION_KEY))->toBe(OrderMode::Onsite->value)
+        ->and(Order::query()->first()?->order_mode)->toBe(OrderMode::Onsite);
+});
+
+it('sends visitors back to order mode selection from the catalog page markup', function () {
+    $this->withSession([OrderMode::SESSION_KEY => OrderMode::Delivery->value])
+        ->get(route('home'))
+        ->assertSuccessful()
+        ->assertSee('window.orderModeUrl', false)
+        ->assertSee(json_encode(route('order-mode')), false)
+        ->assertSee('bowlance_checkout_draft', false)
+        ->assertSee('savedAt: Date.now()', false)
+        ->assertSee('draftTtlMs = 60 * 60 * 1000', false)
+        ->assertSee('modeChanged || restoredStep > maxStep ? 1 : restoredStep', false);
+});
+
+it('saves the checkout draft before reloading after a csrf failure', function () {
+    $cartJs = file_get_contents(resource_path('js/cart.js'));
+
+    expect($cartJs)->toBeString();
+
+    preg_match('/if \(response\.status === 419\) \{.*?\n                \}/s', $cartJs, $matches);
+
+    expect($matches[0] ?? '')
+        ->toContain("window.dispatchEvent(new CustomEvent('save-checkout-draft'))")
+        ->toContain('window.location.reload()');
 });
 
 it('prices a drink from the catalog instead of the posted price', function () {

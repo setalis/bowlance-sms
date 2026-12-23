@@ -88,7 +88,7 @@ class StoreOrderRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            $mode = OrderMode::current();
+            $mode = OrderMode::resolveForCheckout($this->deliveryType());
 
             if ($mode === null) {
                 $validator->errors()->add('order_mode', 'Сначала выберите способ заказа.');
@@ -165,6 +165,11 @@ class StoreOrderRequest extends FormRequest
                 );
             }
         });
+    }
+
+    protected function passedValidation(): void
+    {
+        OrderMode::restoreFromDeliveryType($this->deliveryType());
     }
 
     public function deliveryType(): ?DeliveryType

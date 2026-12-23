@@ -458,6 +458,7 @@
 <!-- Модальное окно оформления заказа -->
 <div x-data="checkoutModal()"
      x-on:open-checkout-modal.window="open = true"
+     x-on:save-checkout-draft.window="saveCheckoutDraft()"
      x-on:keydown.esc.prevent="handleEsc()">
     <!-- Backdrop -->
     <div

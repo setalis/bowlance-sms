@@ -703,6 +703,7 @@ export function initCart() {
                         }
                     }
                     this.showNotification('Сессия истекла. Обновите страницу (F5) и повторите попытку.', 'error');
+                    window.dispatchEvent(new CustomEvent('save-checkout-draft'));
                     setTimeout(() => window.location.reload(), 1500);
                     return false;
                 }
@@ -717,6 +718,9 @@ export function initCart() {
                     this.items = [];
                     this.saveCart();
                     this.closeDrawer();
+                    try {
+                        sessionStorage.removeItem('bowlance_checkout_draft');
+                    } catch (e) {}
 
                     return result.order;
                 } else if (result.requires_confirmation) {
@@ -725,6 +729,14 @@ export function initCart() {
                     error.requires_confirmation = true;
                     error.target_user = result.target_user;
                     throw error;
+                } else if (result.errors?.order_mode || result.message === 'Сначала выберите способ заказа.') {
+                    this.showNotification(result.message || 'Сначала выберите способ заказа.', 'error');
+                    window.dispatchEvent(new CustomEvent('save-checkout-draft'));
+                    setTimeout(() => {
+                        window.location.href = window.orderModeUrl || '/';
+                    }, 1200);
+
+                    return false;
                 } else {
                     throw new Error(result.message || 'Ошибка при оформлении заказа');
                 }
