@@ -49,3 +49,6 @@ jobs:
 
       - name: Run Tests
         run: php artisan test
+
+      - name: Run Checkout JS Tests
+        run: npm test
