@@ -976,7 +976,7 @@ it('сохраняет способ оплаты наличными по умо�
     expect($order->payment_method)->toBe(\App\Enums\PaymentMethod::Cash);
 });
 
-it('сохраняет способ оплаты банковским переводом', function () {
+it('сохраняет способ оплаты банковским переводом для доставки', function () {
     $verification = PhoneVerification::factory()->verified()->create([
         'phone' => '+995555123456',
     ]);
@@ -985,7 +985,10 @@ it('сохраняет способ оплаты банковским перев
         'customer_name' => 'Тестовый Клиент',
         'personal_data_consent' => true,
         'customer_phone' => '+995555123456',
-        'delivery_type' => 'pickup',
+        'delivery_type' => 'delivery',
+        'delivery_city' => 'Batumi',
+        'delivery_street' => 'Test Street',
+        'delivery_house' => '12',
         'payment_method' => 'bank_transfer',
         'verification_request_id' => $verification->request_id,
         'items' => [

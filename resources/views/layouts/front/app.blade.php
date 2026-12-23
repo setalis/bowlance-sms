@@ -375,35 +375,19 @@
                     }
 
                     const draft = JSON.parse(raw);
-                    if (!draft || typeof draft !== 'object' || !draft.formData) {
+                    const restored = this.$store.cart.restoreCheckoutForm(
+                        this.formData, draft, window.orderMode, this.deliveryTimeSlots()
+                    );
+                    if (!restored) {
                         sessionStorage.removeItem('bowlance_checkout_draft');
                         return;
                     }
-
-                    const savedAt = Number(draft.savedAt);
-                    const draftTtlMs = 60 * 60 * 1000;
-                    if (!savedAt || Date.now() - savedAt > draftTtlMs) {
-                        sessionStorage.removeItem('bowlance_checkout_draft');
-                        return;
+                    this.formData = restored.formData;
+                    this.step = restored.step;
+                    if (!this.formData.deliveryStreet) {
+                        this.selectedAddressId = '';
+                        this.selectedGuestAddressIndex = '';
                     }
-
-                    this.formData = {
-                        ...this.formData,
-                        ...draft.formData,
-                    };
-
-                    if (window.orderMode === 'onsite' && this.formData.deliveryType === 'delivery') {
-                        this.formData.deliveryType = 'dine_in';
-                    }
-
-                    if (window.orderMode === 'delivery') {
-                        this.formData.deliveryType = 'delivery';
-                    }
-
-                    const modeChanged = Boolean(draft.orderMode) && draft.orderMode !== window.orderMode;
-                    const restoredStep = Number(draft.step) > 0 ? Number(draft.step) : 1;
-                    const maxStep = window.orderMode === 'onsite' ? 1 : 3;
-                    this.step = modeChanged || restoredStep > maxStep ? 1 : restoredStep;
                     this.open = draft.open !== false;
                     this.syncPhoneFromLocal();
                 } catch (e) {

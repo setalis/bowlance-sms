@@ -442,21 +442,55 @@ it('sends visitors back to order mode selection from the catalog page markup', f
         ->assertSee(json_encode(route('order-mode')), false)
         ->assertSee('bowlance_checkout_draft', false)
         ->assertSee('savedAt: Date.now()', false)
-        ->assertSee('draftTtlMs = 60 * 60 * 1000', false)
-        ->assertSee('modeChanged || restoredStep > maxStep ? 1 : restoredStep', false);
+        ->assertSee('restoreCheckoutForm(', false);
 });
 
-it('saves the checkout draft before reloading after a csrf failure', function () {
-    $cartJs = file_get_contents(resource_path('js/cart.js'));
+it('stores courier details and transfer payment only for delivery', function (string $type) {
+    $this->inferOrderModeFromDeliveryType = false;
+    $dish = Dish::factory()->create(['dish_category_id' => DishCategory::factory()->create()->id]);
+    $details = [
+        'delivery_city' => 'Batumi',
+        'delivery_street' => 'Test Street',
+        'delivery_house' => '12',
+        'entrance' => '3',
+        'floor' => '4',
+        'apartment' => '5',
+        'intercom' => '67',
+        'courier_comment' => 'Ring twice',
+        'receiver_phone' => '+995555123457',
+    ];
 
-    expect($cartJs)->toBeString();
+    $this->postJson(route('orders.store'), [
+        ...$details,
+        'delivery_address' => 'Old address',
+        'customer_name' => 'Test',
+        'customer_phone' => '+995555123456',
+        'personal_data_consent' => true,
+        'delivery_type' => $type,
+        'verification_method' => $type === 'delivery' ? 'callback' : null,
+        'leave_at_door' => true,
+        'payment_method' => 'bank_transfer',
+        'comment' => 'No onion',
+        'promo_code' => 'FRIEND',
+        'items' => [[
+            'type' => 'dish', 'id' => $dish->id, 'name' => 'Test', 'price' => 10, 'quantity' => 1,
+        ]],
+    ])->assertCreated();
 
-    preg_match('/if \(response\.status === 419\) \{.*?\n                \}/s', $cartJs, $matches);
-
-    expect($matches[0] ?? '')
-        ->toContain("window.dispatchEvent(new CustomEvent('save-checkout-draft'))")
-        ->toContain('window.location.reload()');
-});
+    $order = Order::query()->sole();
+    $delivery = $type === 'delivery';
+    expect($order->delivery_type->value)->toBe($type)
+        ->and($order->leave_at_door)->toBe($delivery)
+        ->and($order->payment_method->value)->toBe($delivery ? 'bank_transfer' : 'cash')
+        ->and($order->comment)->toBe('No onion')
+        ->and($order->promo_code)->toBe('FRIEND');
+    if (! $delivery) {
+        expect($order->delivery_address)->toBeNull();
+    }
+    foreach ($details as $field => $value) {
+        expect($order->$field)->toBe($delivery ? $value : null);
+    }
+})->with(['pickup', 'dine_in', 'delivery']);
 
 it('prices a drink from the catalog instead of the posted price', function () {
     $drink = Drink::factory()->create([

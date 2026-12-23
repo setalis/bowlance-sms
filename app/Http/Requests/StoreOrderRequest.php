@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\DeliveryType;
 use App\Enums\OrderMode;
+use App\Enums\PaymentMethod;
 use App\Models\PhoneVerification;
 use App\Models\Setting;
 use App\Rules\ValidPhoneNumber;
@@ -18,6 +19,27 @@ class StoreOrderRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (! $this->deliveryType()?->skipsDelivery()) {
+            return;
+        }
+
+        $this->merge([
+            'delivery_address' => null,
+            'delivery_city' => null,
+            'delivery_street' => null,
+            'delivery_house' => null,
+            'entrance' => null,
+            'floor' => null,
+            'apartment' => null,
+            'intercom' => null,
+            'courier_comment' => null,
+            'receiver_phone' => null,
+            'leave_at_door' => false,
+        ]);
     }
 
     public function rules(): array
@@ -169,12 +191,16 @@ class StoreOrderRequest extends FormRequest
 
     protected function passedValidation(): void
     {
-        OrderMode::restoreFromDeliveryType($this->deliveryType());
+        $type = $this->deliveryType();
+        if ($type?->skipsDelivery()) {
+            $this->merge(['payment_method' => PaymentMethod::Cash->value]);
+        }
+        OrderMode::restoreFromDeliveryType($type);
     }
 
     public function deliveryType(): ?DeliveryType
     {
-        return DeliveryType::tryFrom((string) $this->delivery_type);
+        return is_string($this->delivery_type) ? DeliveryType::tryFrom($this->delivery_type) : null;
     }
 
     public function skipsPhoneVerification(): bool

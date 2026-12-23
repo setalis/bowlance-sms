@@ -20,13 +20,53 @@ import {
     getFooterDeliveryFeeBeforeSelection,
     getFooterDiscountAmountBeforeSelection,
     getFooterTotalBeforeSelection,
-} from './discounts';
+} from './discounts.js';
+
+function resetDeliveryFields(data) {
+    return {
+        ...data,
+        deliveryCity: '', deliveryStreet: '', deliveryHouse: '',
+        entrance: '', floor: '', apartment: '', intercom: '',
+        courierComment: '', receiverPhone: '', leaveAtDoor: false,
+        paymentMethod: 'cash',
+    };
+}
 
 export function initCart() {
     return {
         items: [],
         isOpen: false,
         pricingVersion: 0,
+
+        restoreCheckoutForm(defaults, draft, mode, slots) {
+            const savedAt = Number(draft?.savedAt);
+            const age = Date.now() - savedAt;
+            if (!draft?.formData || !Number.isFinite(age) || age < 0 || age > 60 * 60 * 1000) {
+                return null;
+            }
+
+            let formData = { ...defaults, ...draft.formData };
+            const onsite = mode === 'onsite';
+            const modeChanged = draft.orderMode !== mode
+                || (onsite ? !['pickup', 'dine_in'].includes(formData.deliveryType) : formData.deliveryType !== 'delivery');
+
+            if (onsite || modeChanged) {
+                formData = resetDeliveryFields(formData);
+                formData.deliveryType = onsite
+                    ? (modeChanged ? 'dine_in' : formData.deliveryType)
+                    : 'delivery';
+            }
+
+            const invalidTime = formData.deliveryTimeMode === 'scheduled' && !slots.includes(formData.scheduledTime);
+            if (invalidTime) {
+                formData.scheduledTime = slots[0] || defaults.scheduledTime;
+            }
+            const step = Number(draft.step);
+            return {
+                formData,
+                step: !onsite && !modeChanged && !invalidTime && [1, 2, 3].includes(step) ? step : 1,
+            };
+        },
 
         touchPricing() {
             this.pricingVersion++;
@@ -619,6 +659,9 @@ export function initCart() {
             // Верификация не нужна для самовывоза и метода "звонок менеджера"
             const deliveryType = customerData.deliveryType ?? customerData.delivery_type ?? 'delivery';
             const isOnPremise = deliveryType === 'pickup' || deliveryType === 'dine_in';
+            if (isOnPremise) {
+                customerData = resetDeliveryFields(customerData);
+            }
             const phoneVerificationEnabled = window.phoneVerificationEnabled !== false;
             const verificationMethod = isOnPremise
                 ? null
