@@ -29,7 +29,7 @@
                         </picture>
                     </div>
                 </div>
-                <div class="carousel-slide">
+                <!-- <div class="carousel-slide">
                     <div class="relative h-full w-full">
                         <picture>
                             <source media="(min-width: 768px)" type="image/webp" srcset="{{ asset('storage/images/slider/slider-d-2.webp') }}">
@@ -79,7 +79,7 @@
                                  class="h-full w-full object-cover">
                         </picture>
                     </div>
-                </div>                        
+                </div>                         -->
             </div>
         </div>
 
