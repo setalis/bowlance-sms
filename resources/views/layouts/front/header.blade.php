@@ -1093,9 +1093,9 @@
 
                                 <x-ui.bank-card
                                     bank="TBC Bank"
-                                    iban="GE23TB7836445064400008"
-                                    iban-formatted="GE23 TB78 3644 5064 4000 08"
-                                    holder="VASYL CHENKOV"
+                                    iban="GE06TB7727445064300131"
+                                    iban-formatted="GE06 TB77 2744 5064 3001 31"
+                                    holder="DARYNA YAKOVENKO"
                                     scheme="visa"
                                     gradient="linear-gradient(135deg, #0c4a6e 0%, #0284c7 45%, #075985 100%)" />
                             </div>

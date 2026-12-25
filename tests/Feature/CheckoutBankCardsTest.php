@@ -11,8 +11,11 @@ it('показывает реквизиты обеих карт в чекаут�
     $response->assertSee('VLADYSLAV KRAVCHENKO');
 
     $response->assertSee('TBC Bank');
-    $response->assertSee('GE26TB7836436010100048');
-    $response->assertSee('GE26 TB78 3643 6010 1000 48');
-    $response->assertSee('VASYL CHENKOV');
+    $response->assertSee('GE06TB7727445064300131');
+    $response->assertSee('GE06 TB77 2744 5064 3001 31');
+    $response->assertSee('DARYNA YAKOVENKO');
+    $response->assertDontSee('VASYL CHENKOV');
     $response->assertDontSee('VASILY CHENKOV');
+    $response->assertDontSee('GE23TB7836445064400008');
+    $response->assertDontSee('GE26TB7836436010100048');
 });
